@@ -95,8 +95,8 @@ body{display:flex;flex-direction:column}
 @media(max-height:700px){.tape{min-height:88px}.cell.lg .c{font-size:52px}.msg{font-size:18px}.hint{display:none}}
 </style>
 <main class="view" id="vTrain"><div class="wrap panel" id="trainer">
-  <div class="status"><span id="lessonInfo">Block</span><div class="steps" id="steps"><span id="st1">1 · Kennenlernen</span><span id="st2">2 · Erkennen</span></div><span>Tempo <b id="speedInfo">–</b></span></div>
-  <div class="banner" id="banner"><span id="bannerTxt">90 % erreicht.</span><button id="bannerBtn" type="button">Weiter</button></div>
+  <div class="status"><span id="lessonInfo">Block</span><div class="steps" id="steps"><span id="st1">1 · Kennenlernen</span><span id="st2">2 · Erkennen</span></div><span id="passInfo"></span><span>Tempo <b id="speedInfo">–</b></span></div>
+  <div class="banner" id="banner"><span id="bannerTxt">90 % erreicht.</span><button id="bannerBtn" type="button">Weiter</button><button id="bannerBtn2" type="button" hidden>Neuer Durchgang</button></div>
   <div class="stage">
     <div class="lamp" id="lamp" aria-hidden="true"></div>
     <div class="msg" id="msg">Bereit.</div>
@@ -107,6 +107,7 @@ body{display:flex;flex-direction:column}
       <button class="big" id="startBtn" type="button">Start</button>
       <button class="ghost" id="replayBtn" type="button">Wiederholen</button>
       <button class="ghost" id="showBtn" type="button" hidden>Lösung zeigen</button>
+      <button class="ghost" id="endDrillBtn" type="button" hidden>Fehlertraining beenden</button>
       <button class="ghost" id="skipBtn" type="button" hidden>Nächster Buchstabe</button>
       <button class="ghost" id="introBtn" type="button">Nochmal anhören</button>
     </div>
@@ -142,6 +143,8 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
  <div class="col">
   <div class="row"><label for="mode">Übungsmodus</label>
     <select id="mode"><option value="block">Lernen in Blöcken</option><option value="all">Alle gelernten Zeichen zufällig</option><option value="free">Freie Auswahl</option></select></div>
+  <div class="row" id="passRow" hidden><label for="passLen">Zeichen pro Durchgang <output id="passLenO"></output></label>
+    <input type="range" id="passLen" min="10" max="100" step="5"><small>Nach jedem Durchgang kannst du die falschen Zeichen gezielt üben.</small></div>
   <div class="row" id="pathRow"><label>Lernweg</label><div class="chips path" id="pathChips"></div>
     <small>Durchgestrichen = geschafft, blau = aktueller Block. Tippen wählt einen Block.</small></div>
   <div class="row" id="freeRow" hidden><label>Zeichen auswählen</label><div class="chips" id="freeChips"></div><small>Mindestens 2 Zeichen.</small></div>
@@ -202,10 +205,10 @@ const L_KOCH=[...'KMURESNAPTLWIJZFOYVGQHBCDX'],L_ABC=[...'ABCDEFGHIJKLMNOPQRSTUV
 const ALL=L_ABC.concat(DIG,PUN);
 const KEY='morse-trainer-v1',LW=30;
 const $=id=>document.getElementById(id);
-const DEF={set:{wpm:15,eff:8,freq:600,vol:0.6,grp:1,auto:false,rep:true,mode:'block',pos:0,bs:4,ord:'koch',lr:3,mix:false,seen:-1,free:['E','T','A','N']},st:{},lw:[]};
+const DEF={set:{wpm:15,eff:8,freq:600,vol:0.6,grp:1,auto:false,rep:true,mode:'block',pos:0,bs:4,ord:'koch',lr:3,mix:false,passLen:20,seen:-1,free:['E','T','A','N']},st:{},lw:[]};
 let S;
 let ctx=null,cur=null,playT=0,playRes=null;
-let run=0,target='',buf='',phase='idle',active=false,win=[],ses={ok:0,bad:0},last='',skip=false,learnChar='';
+let run=0,target='',buf='',phase='idle',active=false,win=[],ses={ok:0,bad:0},last='',skip=false,learnChar='',drill=null,pass={n:0,ok:0,wrong:new Set()};
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pat=c=>'<span class="pat">'+[...(M[c]||'')].map(s=>'<i class="'+(s==='.'?'d':'a')+'"></i>').join('')+'</span>';
@@ -235,6 +238,7 @@ function blk(){
 }
 function learned(){const k=blk();return k.all.flat().slice(0,k.start+k.b.length)}
 function chars(){
+  if(drill)return drill;
   const m=S.set.mode;
   if(m==='block')return S.set.mix?learned():blk().b;
   if(m==='all')return learned();
@@ -327,6 +331,7 @@ async function learn(){
 
 /* Schritt 2: Erkennen */
 async function next(){
+  if(!drill&&S.set.mode!=='block'&&pass.n>=S.set.passLen){endPass();return}
   const my=++run;buf='';target=pick();phase='in';renderUI();
   setMsg('Hören …','');renderTape();
   await play(target);
@@ -339,7 +344,7 @@ function input(c){
 }
 async function check(reveal){
   const my=run;phase='fb';renderUI();
-  let bad=0;
+  let bad=0;const cp=!drill&&S.set.mode!=='block';
   [...target].forEach((c,i)=>{
     const t=buf[i]||'',ok=t===c;
     const s=S.st[c]||(S.st[c]={n:0,ok:0,r:'',cf:{}});
@@ -347,11 +352,12 @@ async function check(reveal){
     s.r=(s.r+(ok?'1':'0')).slice(-20);
     if(ok)ses.ok++;else ses.bad++;
     win.push(ok);S.lw.push(ok);
+    if(cp){pass.n++;if(ok)pass.ok++;else pass.wrong.add(c)}
   });
   win=win.slice(-20);S.lw=S.lw.slice(-50);
   renderTape(true);renderScore();
   setMsg(bad?'Falsch.':'Richtig!',bad?'Das richtige Zeichen steht unten.':'');
-  autoTempo();renderBanner();save();renderStats();
+  autoTempo();renderBanner();save();renderStats();renderPass();
   if(reveal){phase='shown';renderUI();setMsg('Lösung: '+[...target].join(' '),'Leertaste = nochmal hören. Enter oder „Weiter“ = nächste Runde.');await wait(300);if(my!==run)return;await play(target);return}
   if(bad&&S.set.rep){await wait(450);if(my!==run)return;await play(target)}
   await wait(bad?1300:650);
@@ -367,6 +373,18 @@ function autoTempo(){
   win=[];syncInputs();setMsg('Tempo erhöht: '+S.set.wpm+' / '+S.set.eff+' WpM','');
 }
 
+function resetPass(){pass={n:0,ok:0,wrong:new Set()};drill=null}
+function renderPass(){const m=S.set.mode;$('passInfo').innerHTML=drill?'<b>Fehlertraining</b>':m==='block'?'':'Durchgang <b>'+Math.min(pass.n,S.set.passLen)+' / '+S.set.passLen+'</b>'}
+function endPass(){
+  active=false;run++;stop();phase='passEnd';
+  const w=ALL.filter(c=>pass.wrong.has(c));
+  if(w.length)showOverview(w);else $('tape').innerHTML='';
+  setMsg('Durchgang fertig.',w.length?'Falsch erkannt: '+w.join(' '):'Alles richtig erkannt.');
+  renderUI();renderBanner();
+}
+function startDrill(){const w=ALL.filter(c=>pass.wrong.has(c));if(!w.length)return;drill=w;pass={n:0,ok:0,wrong:new Set()};phase='idle';renderLesson();start()}
+function newPass(){resetPass();phase='idle';renderLesson();start()}
+function endDrill(){if(active)pause();resetPass();phase='idle';renderLesson();idleMsg()}
 function needLearn(){return S.set.mode==='block'&&S.set.seen!==blk().start}
 function start(){
   try{ac()}catch(e){}
@@ -377,7 +395,7 @@ function pause(){
   active=false;run++;phase='idle';stop();learnChar='';renderUI();
   setMsg('Pause.','Enter oder Startknopf setzt fort.');
 }
-function primary(){if(active)pause();else if(phase==='learn')start();else if(needLearn())learn();else start()}
+function primary(){if(phase==='passEnd'){newPass();return}if(active)pause();else if(phase==='learn')start();else if(needLearn())learn();else start()}
 function replay(){
   if(phase==='learn'&&learnChar){play(learnChar,false);return}
   if(active&&target)play(target);
@@ -390,7 +408,7 @@ async function hear(c){
 }
 function goBlock(start){
   if(active||phase==='learn')pause();
-  S.set.pos=start;S.lw=[];win=[];target='';save();renderAll();
+  S.set.pos=start;S.lw=[];resetPass();win=[];target='';save();renderAll();
   idleMsg();
 }
 function nextBlock(){
@@ -420,8 +438,9 @@ function renderScore(){
 }
 function renderUI(){
   const b=S.set.mode==='block',l=phase==='learn';
-  $('startBtn').textContent=active?'Pause':l?'Übung starten':needLearn()?'Buchstaben lernen':'Übung starten';
+  $('startBtn').textContent=phase==='passEnd'?'Neuer Durchgang':active?'Pause':l?'Übung starten':needLearn()?'Buchstaben lernen':'Übung starten';
   $('skipBtn').hidden=!l;
+  $('endDrillBtn').hidden=!drill;
   const sb=$('showBtn');sb.hidden=!active||!(phase==='in'||phase==='shown');sb.textContent=phase==='shown'?'Weiter':'Lösung zeigen';
   $('introBtn').hidden=!b||l||needLearn();
   $('steps').hidden=!b;
@@ -430,7 +449,7 @@ function renderUI(){
 }
 function renderPad(){
   const set=chars(),nb=blk().b;
-  $('pad').innerHTML=set.map(c=>'<button type="button" data-c="'+esc(c)+'" aria-label="Eingabe '+esc(c)+'">'+esc(c)+'</button>').join('');
+  $('pad').innerHTML=ALL.filter(c=>set.includes(c)).map(c=>'<button type="button" data-c="'+esc(c)+'" aria-label="Eingabe '+esc(c)+'">'+esc(c)+'</button>').join('');
   $('refChips').innerHTML=(S.set.mode==='free'?set:learned()).map(c=>'<button type="button" data-h="'+esc(c)+'" class="'+(S.set.mode!=='free'&&nb.includes(c)?'new':'')+'">'+esc(c)+'</button>').join('');
 }
 function renderLesson(){
@@ -438,13 +457,16 @@ function renderLesson(){
   ['pathRow','bsRow','ordRow','lrRow','mixRow'].forEach(id=>$(id).hidden=m!=='block');
   $('pathRow').hidden=m==='free';
   $('freeRow').hidden=m!=='free';
-  $('lessonInfo').innerHTML=m==='block'?'Block <b>'+(k.i+1)+'</b> von '+k.all.length+' · '+esc(k.b.join(' ')):m==='all'?'Alle gelernten Zeichen · <b>'+set.length+'</b>':'Freie Auswahl · <b>'+set.length+'</b> Zeichen';
+  $('passRow').hidden=m==='block';renderPass();
+  $('lessonInfo').innerHTML=drill?'Falsche Zeichen · <b>'+esc(drill.join(' '))+'</b>':m==='block'?'Block <b>'+(k.i+1)+'</b> von '+k.all.length+' · '+esc(k.b.join(' ')):m==='all'?'Alle gelernten Zeichen · <b>'+set.length+'</b>':'Freie Auswahl · <b>'+set.length+'</b> Zeichen';
   let s=0;
   $('pathChips').innerHTML=k.all.map((b,i)=>{const st=s;s+=b.length;return '<button type="button" data-b="'+st+'" class="'+(i<k.i?'done':i===k.i?'on':'')+'" aria-label="Block '+(i+1)+'">'+esc(b.join(''))+'</button>'}).join('');
   $('freeChips').innerHTML=ALL.map(c=>'<button type="button" data-f="'+esc(c)+'" class="'+(S.set.free.includes(c)?'on':'')+'" aria-pressed="'+S.set.free.includes(c)+'">'+esc(c)+'</button>').join('');
   renderPad();renderBanner();renderUI();
 }
 function renderBanner(){
+  if(phase==='passEnd'){const w=pass.wrong.size;$('banner').classList.add('show');$('bannerTxt').textContent='Durchgang fertig: '+pass.ok+' von '+pass.n+' richtig ('+Math.round(100*pass.ok/Math.max(1,pass.n))+' %).';$('bannerBtn').hidden=!w;$('bannerBtn').textContent='Falsche Zeichen üben ('+w+')';$('bannerBtn2').hidden=false;return}
+  $('bannerBtn').hidden=false;$('bannerBtn2').hidden=true;
   const lw=S.lw.slice(-LW),ok=lw.filter(Boolean).length,k=blk();
   const show=S.set.mode==='block'&&lw.length>=LW&&ok/lw.length>=0.9;
   $('banner').classList.toggle('show',show);
@@ -470,7 +492,7 @@ function syncInputs(){
   $('mode').value=s.mode;$('ord').value=s.ord;$('bs').value=s.bs;$('lr').value=s.lr;$('mix').checked=s.mix;
   $('wpm').value=s.wpm;$('eff').max=s.wpm;$('eff').value=Math.min(s.eff,s.wpm);
   $('grp').value=s.grp;$('freq').value=s.freq;$('vol').value=s.vol;$('auto').checked=s.auto;$('rep').checked=s.rep;
-  $('bsO').textContent=s.bs;$('lrO').textContent=s.lr+'×';
+  $('bsO').textContent=s.bs;$('passLen').value=s.passLen;$('passLenO').textContent=s.passLen;$('lrO').textContent=s.lr+'×';
   $('wpmO').textContent=s.wpm+' WpM';$('effO').textContent=Math.min(s.eff,s.wpm)+' WpM';$('grpO').textContent=s.grp;
   $('freqO').textContent=s.freq+' Hz';$('volO').textContent=Math.round(s.vol*100)+' %';
   renderSpeed();
@@ -485,7 +507,9 @@ function bind(){
   $('showBtn').onclick=()=>{if(phase==='in')check(true);else if(phase==='shown')next()};
   $('skipBtn').onclick=()=>{skip=true;stop()};
   $('introBtn').onclick=learn;
-  $('bannerBtn').onclick=nextBlock;
+  $('bannerBtn').onclick=()=>phase==='passEnd'?startDrill():nextBlock();
+  $('bannerBtn2').onclick=newPass;
+  $('endDrillBtn').onclick=endDrill;
   $('pathChips').onclick=e=>{const b=e.target.closest('[data-b]');if(b)goBlock(+b.dataset.b)};
   $('pad').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(active)input(b.dataset.c);else primary()};
   $('refChips').onclick=e=>{const b=e.target.closest('[data-h]');if(b)hear(b.dataset.h)};
@@ -494,10 +518,11 @@ function bind(){
     if(f.includes(c)){if(f.length>2)f.splice(f.indexOf(c),1)}else f.push(c);
     save();renderLesson();
   };
-  $('mode').onchange=e=>{if(active||phase==='learn')pause();S.set.mode=e.target.value;S.lw=[];target='';save();renderLesson();idleMsg()};
+  $('mode').onchange=e=>{if(active||phase==='learn')pause();S.set.mode=e.target.value;S.lw=[];resetPass();target='';save();renderLesson();idleMsg()};
   $('ord').onchange=e=>{if(active||phase==='learn')pause();S.set.ord=e.target.value;S.set.pos=0;S.set.seen=-1;S.lw=[];target='';save();renderLesson();idleMsg()};
   $('bs').addEventListener('input',e=>{if(active||phase==='learn')pause();S.set.bs=+e.target.value;S.set.pos=blk().start;S.set.seen=-1;S.lw=[];target='';syncInputs();save();renderLesson();idleMsg()});
   $('lr').addEventListener('input',e=>{S.set.lr=+e.target.value;syncInputs();save()});
+  $('passLen').addEventListener('input',e=>{S.set.passLen=+e.target.value;syncInputs();save();renderPass()});
   $('mix').onchange=e=>{S.set.mix=e.target.checked;save();renderPad()};
   const num=(id,k)=>$(id).addEventListener('input',e=>{S.set[k]=Number(e.target.value);if(k==='wpm'&&S.set.eff>S.set.wpm)S.set.eff=S.set.wpm;syncInputs();save()});
   num('wpm','wpm');num('eff','eff');num('grp','grp');num('freq','freq');num('vol','vol');
