@@ -62,7 +62,7 @@ body{display:flex;flex-direction:column}
 .lamp.on{background:radial-gradient(circle at 35% 30%,#fff6c9,var(--sig) 55%,#d99c00);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 0 0 5px #0f2272,0 0 30px rgba(255,210,63,.7)}
 .msg{font-size:20px;font-weight:600;min-height:3em;line-height:1.3}
 .msg small{display:block;font-size:15px;font-weight:400;color:#cfd8ff;margin-top:2px}
-.tape{background:#fbfaf3;color:#121830;border-radius:8px;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 22px;height:104px;overflow:hidden;align-items:center;box-shadow:inset 0 -3px 0 #e4e0cc}
+.tape{background:#fbfaf3;color:#121830;border-radius:8px;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 22px;min-height:104px;align-items:center;box-shadow:inset 0 -3px 0 #e4e0cc}
 .cell{display:grid;justify-items:center;gap:4px;min-width:44px}
 .cell .c{font-size:32px;font-weight:800;line-height:1}
 .cell .t{font-size:14px;color:#545b78}
@@ -71,7 +71,7 @@ body{display:flex;flex-direction:column}
 .cell.lg{grid-template-columns:auto auto;column-gap:22px;align-items:center;justify-items:start}
 .cell.lg .c{font-size:64px;grid-row:span 2}
 .cell.lg .t{font-size:22px;font-weight:800;color:#121830;letter-spacing:.1em}
-.pat{display:flex;gap:3px;align-items:center;height:12px}
+.pat{display:flex;gap:3px;align-items:center;height:12px;flex-wrap:nowrap}
 .pat i{display:block;height:8px;background:currentColor;border-radius:4px}
 .pat i.d{width:8px}.pat i.a{width:24px}
 .cell.lg .pat{height:20px;gap:6px}.cell.lg .pat i{height:14px;border-radius:7px}.cell.lg .pat i.d{width:14px}.cell.lg .pat i.a{width:42px}
@@ -91,7 +91,8 @@ body{display:flex;flex-direction:column}
 .banner{background:var(--sig);color:#121830;border-radius:12px;padding:8px 14px;display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .banner.show{display:flex}
 .banner button{background:#121830;color:#fff}
-@media(max-height:700px){.tape{height:88px}.cell.lg .c{font-size:52px}.msg{font-size:18px}.hint{display:none}}
+@media(max-width:480px){.tape{gap:8px 14px;padding:10px 12px}.cell.lg{grid-template-columns:auto;justify-items:center;row-gap:8px}.cell.lg .c{grid-row:auto;font-size:56px}.cell.lg .pat{gap:5px}.cell.lg .pat i.d{width:12px}.cell.lg .pat i.a{width:32px}.cell.lg .pat i{height:12px}.cell.lg .t{font-size:18px}}
+@media(max-height:700px){.tape{min-height:88px}.cell.lg .c{font-size:52px}.msg{font-size:18px}.hint{display:none}}
 </style>
 <main class="view" id="vTrain"><div class="wrap panel" id="trainer">
   <div class="status"><span id="lessonInfo">Block</span><div class="steps" id="steps"><span id="st1">1 · Kennenlernen</span><span id="st2">2 · Erkennen</span></div><span>Tempo <b id="speedInfo">–</b></span></div>
