@@ -1,5 +1,5 @@
 // Morse-Trainer – Offline-Cache. Bei jedem Update VERSION hochzählen.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'morse-trainer-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',

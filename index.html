@@ -106,13 +106,14 @@ body{display:flex;flex-direction:column}
     <div class="ctl">
       <button class="big" id="startBtn" type="button">Start</button>
       <button class="ghost" id="replayBtn" type="button">Wiederholen</button>
+      <button class="ghost" id="showBtn" type="button" hidden>Lösung zeigen</button>
       <button class="ghost" id="skipBtn" type="button" hidden>Nächster Buchstabe</button>
       <button class="ghost" id="introBtn" type="button">Nochmal anhören</button>
     </div>
     <div class="score"><div><b id="sOk">0</b><span>richtig</span></div><div><b id="sBad">0</b><span>falsch</span></div><div><b id="sQ">–</b><span>Quote</span></div></div>
   </div>
   <div class="pad" id="pad"></div>
-  <p class="hint">Enter = Start, Leertaste = wiederholen, Esc = Pause. Wichtig: Am iPhone den Stummschalter ausschalten, sonst ist kein Ton zu hören.</p>
+  <p class="hint">Enter = Start, Lösung zeigen oder weiter. Leertaste = wiederholen. Esc = Pause. Wichtig: Am iPhone den Stummschalter ausschalten, sonst ist kein Ton zu hören.</p>
 </div></main>
 
 <style>
@@ -326,7 +327,7 @@ async function learn(){
 
 /* Schritt 2: Erkennen */
 async function next(){
-  const my=++run;buf='';target=pick();phase='in';
+  const my=++run;buf='';target=pick();phase='in';renderUI();
   setMsg('Hören …','');renderTape();
   await play(target);
   if(my===run&&phase==='in')setMsg('Welches Zeichen?',S.set.grp>1?target.length+' Zeichen eintippen':'Buchstabe eintippen');
@@ -336,11 +337,11 @@ function input(c){
   buf+=c;renderTape();
   if(buf.length>=target.length)check();
 }
-async function check(){
-  const my=run;phase='fb';
+async function check(reveal){
+  const my=run;phase='fb';renderUI();
   let bad=0;
   [...target].forEach((c,i)=>{
-    const t=buf[i],ok=t===c;
+    const t=buf[i]||'',ok=t===c;
     const s=S.st[c]||(S.st[c]={n:0,ok:0,r:'',cf:{}});
     s.n++;if(ok)s.ok++;else{bad++;s.cf[t]=(s.cf[t]||0)+1}
     s.r=(s.r+(ok?'1':'0')).slice(-20);
@@ -351,6 +352,7 @@ async function check(){
   renderTape(true);renderScore();
   setMsg(bad?'Falsch.':'Richtig!',bad?'Das richtige Zeichen steht unten.':'');
   autoTempo();renderBanner();save();renderStats();
+  if(reveal){phase='shown';renderUI();setMsg('Lösung: '+[...target].join(' '),'Leertaste = nochmal hören. Enter oder „Weiter“ = nächste Runde.');await wait(300);if(my!==run)return;await play(target);return}
   if(bad&&S.set.rep){await wait(450);if(my!==run)return;await play(target)}
   await wait(bad?1300:650);
   if(my!==run||!active)return;
@@ -408,7 +410,7 @@ function renderTape(done){
     const t=buf[i]||'';
     if(!done)return '<div class="cell slot"><span class="c">'+esc(t||'\u00a0')+'</span></div>';
     const ok=t===c;
-    return '<div class="cell '+(ok?'ok':'bad')+'"><span class="c">'+esc(c)+'</span>'+pat(c)+'<span class="t">'+(ok?'✓':'du: '+esc(t))+'</span></div>';
+    return '<div class="cell '+(ok?'ok':'bad')+'"><span class="c">'+esc(c)+'</span>'+pat(c)+'<span class="t">'+(ok?'✓':t?'du: '+esc(t):'nicht erkannt')+'</span></div>';
   }).join('');
 }
 function renderScore(){
@@ -420,6 +422,7 @@ function renderUI(){
   const b=S.set.mode==='block',l=phase==='learn';
   $('startBtn').textContent=active?'Pause':l?'Übung starten':needLearn()?'Buchstaben lernen':'Übung starten';
   $('skipBtn').hidden=!l;
+  const sb=$('showBtn');sb.hidden=!active||!(phase==='in'||phase==='shown');sb.textContent=phase==='shown'?'Weiter':'Lösung zeigen';
   $('introBtn').hidden=!b||l||needLearn();
   $('steps').hidden=!b;
   $('st1').classList.toggle('on',b&&(l||(needLearn()&&!active)));
@@ -454,7 +457,7 @@ function renderSpeed(){$('speedInfo').textContent=S.set.wpm+' / '+Math.min(S.set
 function renderStats(){
   const rows=Object.keys(S.st).filter(c=>M[c]&&S.st[c].n>0).map(c=>{
     const s=S.st[c],r=s.r,e=r.length?(r.split('0').length-1)/r.length:0;
-    const cf=Object.entries(s.cf||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>esc(k||'–')+' ('+v+'×)').join(', ');
+    const cf=Object.entries(s.cf||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>(k?esc(k):'nicht erkannt')+' ('+v+'×)').join(', ');
     return{c,s,e,cf};
   }).sort((a,b)=>b.e-a.e||b.s.n-a.s.n);
   $('statEmpty').hidden=rows.length>0;$('statTable').hidden=!rows.length;
@@ -479,6 +482,7 @@ function bind(){
   tabs.forEach(([t,v])=>$(t).onclick=()=>{tabs.forEach(([t2,v2])=>{$(t2).setAttribute('aria-selected',t2===t);$(v2).hidden=v2!==v})});
   $('startBtn').onclick=primary;
   $('replayBtn').onclick=replay;
+  $('showBtn').onclick=()=>{if(phase==='in')check(true);else if(phase==='shown')next()};
   $('skipBtn').onclick=()=>{skip=true;stop()};
   $('introBtn').onclick=learn;
   $('bannerBtn').onclick=nextBlock;
@@ -511,7 +515,7 @@ function bind(){
     if(e.target.matches('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey)return;
     const k=e.key;
     if(k===' '){e.preventDefault();replay();return}
-    if(k==='Enter'){e.preventDefault();if(!active)primary();return}
+    if(k==='Enter'){e.preventDefault();if(!active)primary();else if(phase==='in')check(true);else if(phase==='shown')next();return}
     if(k==='Escape'){if(active||phase==='learn')pause();return}
     if(k==='Backspace'){if(phase==='in'&&buf){e.preventDefault();buf=buf.slice(0,-1);renderTape()}return}
     const c=k.length===1?k.toUpperCase():'';
