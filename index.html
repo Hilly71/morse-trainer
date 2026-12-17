@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse-Trainer</title>
+<meta name="theme-color" content="#1d3fd1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Morse">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Archivo;font-weight:400;font-style:normal;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:600;font-style:normal;font-display:swap;src:url(fonts/archivo-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:800;font-style:normal;font-display:swap;src:url(fonts/archivo-latin-800-normal.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1230);--ink:light-dark(#121830,#eef1ff);--mut:light-dark(#545b78,#a9b0d6);--line:light-dark(#dfe2ee,#26305e);--card:light-dark(#f3f5fb,#141c44);--co:#1d3fd1;--co2:#1632a8;--sig:#ffd23f;--ok:#3ddc8c;--bad:#ff6b5a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0;font-weight:800}
+button,select,input{font:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+[hidden]{display:none!important}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+html,body{height:100%}
+body{display:flex;flex-direction:column}
+#top{background:var(--co);color:#fff;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding:10px max(3vw,16px);flex:none}
+#top h1{font-size:24px}
+.tabs{display:flex;gap:6px}
+.tabs button{background:rgba(255,255,255,.12);color:#fff;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--sig);color:#121830}
+.view{flex:1;overflow:auto;padding:12px max(3vw,16px) 16px}
+#vTrain{background:var(--co);color:#fff}
+.view>.wrap{max-width:920px;margin:0 auto}
+</style>
+<header id="top">
+<h1>Morse-Trainer</h1>
+<nav class="tabs" role="tablist"><button type="button" role="tab" id="tTrain" aria-selected="true">Üben</button><button type="button" role="tab" id="tSet" aria-selected="false">Einstellungen</button><button type="button" role="tab" id="tStat" aria-selected="false">Statistik</button></nav>
+</header>
+
+<style>
+.panel{background:var(--co2);border-radius:16px;padding:clamp(12px,2vw,20px);display:grid;gap:12px;align-content:start}
+.status{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:center;color:#cfd8ff;font-size:15px}
+.status b{color:#fff}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps span{padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.1);color:#cfd8ff;font-size:14px;font-weight:600}
+.steps span.on{background:var(--sig);color:#121830}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.lamp{width:64px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4d5fa8,#101a52);box-shadow:inset 0 -4px 0 rgba(0,0,0,.35),0 0 0 5px #0f2272;transition:background .08s,box-shadow .08s}
+.lamp.on{background:radial-gradient(circle at 35% 30%,#fff6c9,var(--sig) 55%,#d99c00);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 0 0 5px #0f2272,0 0 30px rgba(255,210,63,.7)}
+.msg{font-size:20px;font-weight:600;min-height:3em;line-height:1.3}
+.msg small{display:block;font-size:15px;font-weight:400;color:#cfd8ff;margin-top:2px}
+.tape{background:#fbfaf3;color:#121830;border-radius:8px;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 22px;height:104px;overflow:hidden;align-items:center;box-shadow:inset 0 -3px 0 #e4e0cc}
+.cell{display:grid;justify-items:center;gap:4px;min-width:44px}
+.cell .c{font-size:32px;font-weight:800;line-height:1}
+.cell .t{font-size:14px;color:#545b78}
+.cell.ok .c{color:#0b8a4f}.cell.bad .c{color:#d4321f}
+.cell.slot .c{width:44px;text-align:center;border-bottom:3px solid #c7c9d8;color:#121830}
+.cell.lg{grid-template-columns:auto auto;column-gap:22px;align-items:center;justify-items:start}
+.cell.lg .c{font-size:64px;grid-row:span 2}
+.cell.lg .t{font-size:22px;font-weight:800;color:#121830;letter-spacing:.1em}
+.pat{display:flex;gap:3px;align-items:center;height:12px}
+.pat i{display:block;height:8px;background:currentColor;border-radius:4px}
+.pat i.d{width:8px}.pat i.a{width:24px}
+.cell.lg .pat{height:20px;gap:6px}.cell.lg .pat i{height:14px;border-radius:7px}.cell.lg .pat i.d{width:14px}.cell.lg .pat i.a{width:42px}
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.big{background:var(--sig);color:#121830;font-size:17px;padding:0 22px}
+.ghost{background:rgba(255,255,255,.12);color:#fff}
+.ghost:hover{background:rgba(255,255,255,.2)}
+.score{display:flex;gap:16px;align-items:baseline}
+.score b{font-size:26px;line-height:1}
+.score span{font-size:14px;color:#cfd8ff;margin-left:4px}
+#sOk{color:var(--ok)}#sBad{color:var(--bad)}
+.pad{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px}
+.pad button{background:#fff;color:#121830;font-size:19px;font-weight:800;min-height:46px;padding:0}
+.pad button:active{background:var(--sig)}
+.hint{font-size:13px;color:#cfd8ff;margin:0}
+.banner{background:var(--sig);color:#121830;border-radius:12px;padding:8px 14px;display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner.show{display:flex}
+.banner button{background:#121830;color:#fff}
+@media(max-height:700px){.tape{height:88px}.cell.lg .c{font-size:52px}.msg{font-size:18px}.hint{display:none}}
+</style>
+<main class="view" id="vTrain"><div class="wrap panel" id="trainer">
+  <div class="status"><span id="lessonInfo">Block</span><div class="steps" id="steps"><span id="st1">1 · Kennenlernen</span><span id="st2">2 · Erkennen</span></div><span>Tempo <b id="speedInfo">–</b></span></div>
+  <div class="banner" id="banner"><span id="bannerTxt">90 % erreicht.</span><button id="bannerBtn" type="button">Weiter</button></div>
+  <div class="stage">
+    <div class="lamp" id="lamp" aria-hidden="true"></div>
+    <div class="msg" id="msg">Bereit.</div>
+  </div>
+  <div class="tape" id="tape" aria-live="polite"></div>
+  <div class="bar2">
+    <div class="ctl">
+      <button class="big" id="startBtn" type="button">Start</button>
+      <button class="ghost" id="replayBtn" type="button">Wiederholen</button>
+      <button class="ghost" id="skipBtn" type="button" hidden>Nächster Buchstabe</button>
+      <button class="ghost" id="introBtn" type="button">Nochmal anhören</button>
+    </div>
+    <div class="score"><div><b id="sOk">0</b><span>richtig</span></div><div><b id="sBad">0</b><span>falsch</span></div><div><b id="sQ">–</b><span>Quote</span></div></div>
+  </div>
+  <div class="pad" id="pad"></div>
+  <p class="hint">Enter = Start, Leertaste = wiederholen, Esc = Pause. Wichtig: Am iPhone den Stummschalter ausschalten, sonst ist kein Ton zu hören.</p>
+</div></main>
+
+<style>
+#vSet .wrap{display:grid;gap:14px 28px;grid-template-columns:minmax(0,1fr);align-content:start}
+@media(min-width:700px){#vSet .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.col{display:grid;gap:14px;align-content:start}
+.row{display:grid;gap:4px}
+.row>label{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.row label output{font-weight:800;color:var(--co)}
+:root[data-theme=dark] .row label output{color:var(--sig)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .row label output{color:var(--sig)}}
+.row small{color:var(--mut);font-size:13px;line-height:1.4}
+input[type=range]{width:100%;height:28px;accent-color:var(--co)}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:600}
+.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--co);flex:none}
+.chk small{display:block;font-weight:400;color:var(--mut);font-size:13px;line-height:1.4}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;min-width:40px;padding:0 8px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:800}
+.chips button.on{background:var(--co);color:#fff;border-color:var(--co)}
+.chips button.done{color:var(--mut);text-decoration:line-through}
+.chips button.new{box-shadow:0 0 0 2px var(--sig)}
+.path button{letter-spacing:.12em}
+</style>
+<section class="view" id="vSet" hidden><div class="wrap">
+ <div class="col">
+  <div class="row"><label for="mode">Übungsmodus</label>
+    <select id="mode"><option value="block">Lernen in Blöcken</option><option value="all">Alle gelernten Zeichen zufällig</option><option value="free">Freie Auswahl</option></select></div>
+  <div class="row" id="pathRow"><label>Lernweg</label><div class="chips path" id="pathChips"></div>
+    <small>Durchgestrichen = geschafft, blau = aktueller Block. Tippen wählt einen Block.</small></div>
+  <div class="row" id="freeRow" hidden><label>Zeichen auswählen</label><div class="chips" id="freeChips"></div><small>Mindestens 2 Zeichen.</small></div>
+  <div class="row" id="bsRow"><label for="bs">Buchstaben pro Block <output id="bsO"></output></label>
+    <input type="range" id="bs" min="3" max="5" step="1"></div>
+  <div class="row" id="ordRow"><label for="ord">Reihenfolge</label>
+    <select id="ord"><option value="koch">Koch (leicht unterscheidbar)</option><option value="abc">Alphabet</option></select>
+    <small>Danach folgen Ziffern und Satzzeichen. Wichtig: Eine neue Reihenfolge startet den Lernweg bei Block 1.</small></div>
+  <div class="row" id="lrRow"><label for="lr">Wiederholungen beim Kennenlernen <output id="lrO"></output></label>
+    <input type="range" id="lr" min="2" max="6" step="1"></div>
+  <label class="chk" id="mixRow"><input type="checkbox" id="mix"><span>Frühere Blöcke mit üben<small>Bereits gelernte Zeichen kommen seltener mit dazu.</small></span></label>
+ </div>
+ <div class="col">
+  <div class="row"><label for="wpm">Zeichentempo <output id="wpmO"></output></label>
+    <input type="range" id="wpm" min="5" max="40" step="1">
+    <small>Tempo innerhalb eines Zeichens. Empfehlung: ab 15 WpM. Bei langsamen Zeichen zählt man Punkte statt den Klang zu lernen.</small></div>
+  <div class="row"><label for="eff">Pausentempo <output id="effO"></output></label>
+    <input type="range" id="eff" min="3" max="40" step="1">
+    <small>Niedriger Wert = längere Pausen zwischen den Zeichen (Farnsworth).</small></div>
+  <div class="row"><label for="grp">Zeichen pro Runde <output id="grpO"></output></label>
+    <input type="range" id="grp" min="1" max="5" step="1"></div>
+  <label class="chk"><input type="checkbox" id="auto"><span>Tempo automatisch steigern<small>Nach 20 Zeichen mit mindestens 90 % steigt das Tempo um 1 WpM. Zuerst das Pausentempo, danach beide.</small></span></label>
+  <label class="chk"><input type="checkbox" id="rep"><span>Bei Fehler richtiges Zeichen nochmal spielen</span></label>
+  <div class="row"><label for="freq">Tonhöhe <output id="freqO"></output></label>
+    <input type="range" id="freq" min="400" max="1000" step="10"></div>
+  <div class="row"><label for="vol">Lautstärke <output id="volO"></output></label>
+    <input type="range" id="vol" min="0.05" max="1" step="0.05"></div>
+  <div class="row"><label>Zeichen anhören</label><div class="chips" id="refChips"></div></div>
+ </div>
+</div></section>
+
+<style>
+#vStat h2{font-size:28px}
+.shead{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:12px}
+.shead p{margin:4px 0 0;color:var(--mut);font-size:14px}
+#resetBtn{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#resetBtn.warn{background:var(--bad);color:#fff;border-color:var(--bad)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:14px;color:var(--mut);font-weight:600;padding:6px 10px;border-bottom:2px solid var(--line)}
+td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.ch{font-size:22px;font-weight:800}
+.bar{height:12px;border-radius:6px;background:var(--card);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--bad)}
+.pct{font-weight:800}
+.empty{color:var(--mut);padding:20px 0}
+</style>
+<section class="view" id="vStat" hidden><div class="wrap">
+  <div class="shead"><div><h2 id="statTitle">Statistik</h2><p>Gesamt über alle Sitzungen, sortiert nach Fehlerquote. Gespeichert auf diesem Gerät.</p></div>
+  <button type="button" id="resetBtn">Statistik löschen</button></div>
+  <div class="scroll"><table class="stack" id="statTable"><thead><tr><th>Zeichen</th><th>Muster</th><th>Gehört</th><th>Richtig</th><th>Fehler (letzte 20)</th><th>Verwechselt mit</th></tr></thead><tbody id="statBody"></tbody></table></div>
+  <p class="empty" id="statEmpty">Noch keine Daten. Nach den ersten Übungsrunden erscheinen hier alle Zeichen mit ihrer Fehlerquote.</p>
+</div></section>
+
+<script>
+{
+const M={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..','0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','.':'.-.-.-',',':'--..--','?':'..--..','/':'-..-.','=':'-...-'};
+const L_KOCH=[...'KMURESNAPTLWIJZFOYVGQHBCDX'],L_ABC=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],DIG=[...'1234567890'],PUN=[...'.,?/='];
+const ALL=L_ABC.concat(DIG,PUN);
+const KEY='morse-trainer-v1',LW=30;
+const $=id=>document.getElementById(id);
+const DEF={set:{wpm:15,eff:8,freq:600,vol:0.6,grp:1,auto:false,rep:true,mode:'block',pos:0,bs:4,ord:'koch',lr:3,mix:false,seen:-1,free:['E','T','A','N']},st:{},lw:[]};
+let S;
+let ctx=null,cur=null,playT=0,playRes=null;
+let run=0,target='',buf='',phase='idle',active=false,win=[],ses={ok:0,bad:0},last='',skip=false,learnChar='';
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pat=c=>'<span class="pat">'+[...(M[c]||'')].map(s=>'<i class="'+(s==='.'?'d':'a')+'"></i>').join('')+'</span>';
+const ptxt=c=>[...(M[c]||'')].map(s=>s==='.'?'·':'–').join(' ');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+function load(d){
+  let o=d&&d.S;
+  if(!o){try{o=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){o=null}}
+  S={set:Object.assign({},DEF.set,o&&o.set),st:(o&&o.st)||{},lw:(o&&o.lw)||[]};
+  if(S.set.mode==='koch')S.set.mode='block';
+  delete S.set.lesson;
+  S.set.free=(S.set.free||[]).filter(c=>M[c]);
+  if(S.set.free.length<2)S.set.free=DEF.set.free.slice();
+  S.set.pos=blk().start;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* Blöcke: Buchstaben, dann Ziffern, dann Satzzeichen. Rest unter 3 Zeichen kommt zum vorigen Block. */
+function merge(r){const out=[];r.forEach(b=>{if(out.length&&b.length<3)out[out.length-1]=out[out.length-1].concat(b);else out.push(b)});return out}
+function blocks(){const n=S.set.bs;return[...merge(cut(S.set.ord==='abc'?L_ABC:L_KOCH,n)),...merge(cut(DIG,n)),...merge(cut(PUN,n))]}
+function cut(a,n){const r=[];for(let i=0;i<a.length;i+=n)r.push(a.slice(i,i+n));return r}
+function blk(){
+  const all=blocks();let s=0;
+  for(let i=0;i<all.length;i++){if(S.set.pos<s+all[i].length)return{i,b:all[i],start:s,all};s+=all[i].length}
+  const i=all.length-1;return{i,b:all[i],start:s-all[i].length,all};
+}
+function learned(){const k=blk();return k.all.flat().slice(0,k.start+k.b.length)}
+function chars(){
+  const m=S.set.mode;
+  if(m==='block')return S.set.mix?learned():blk().b;
+  if(m==='all')return learned();
+  return ALL.filter(c=>S.set.free.includes(c));
+}
+
+/* Timing nach PARIS; Farnsworth-Pausen nach ARRL */
+function tim(){
+  const c=S.set.wpm,s=Math.min(S.set.eff,c),u=1.2/c;
+  if(s>=c)return{u,cg:3*u,wg:7*u};
+  const ta=(60*c-37.2*s)/(s*c);
+  return{u,cg:3*ta/19,wg:7*ta/19};
+}
+function ac(){
+  if(!ctx){
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+  }
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  return ctx;
+}
+function stop(){
+  if(cur){try{cur.o.stop()}catch(e){}try{cur.g.disconnect()}catch(e){}cur=null}
+  clearTimeout(playT);$('lamp').classList.remove('on');
+  if(playRes){const r=playRes;playRes=null;r()}
+}
+function play(str,gapAfter=true){
+  let c;try{c=ac()}catch(e){setMsg('Audio wird von diesem Browser nicht unterstützt.');return Promise.resolve()}
+  stop();
+  const T=tim(),o=c.createOscillator(),g=c.createGain(),v=S.set.vol*0.5,r=0.005;
+  o.type='sine';o.frequency.value=S.set.freq;g.gain.value=0;o.connect(g);g.connect(c.destination);
+  const t0=c.currentTime+0.08;let t=t0;
+  [...str].forEach((ch,i)=>{
+    const p=M[ch];if(!p)return;
+    [...p].forEach((s,j)=>{
+      const d=s==='.'?T.u:3*T.u;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+r);
+      g.gain.setValueAtTime(v,t+d-r);g.gain.linearRampToValueAtTime(0,t+d);
+      t+=d;if(j<p.length-1)t+=T.u;
+    });
+    if(i<str.length-1||gapAfter)t+=T.cg;
+  });
+  o.start(t0-0.02);o.stop(t+0.05);cur={o,g};
+  $('lamp').classList.add('on');
+  return new Promise(res=>{playRes=res;playT=setTimeout(()=>{$('lamp').classList.remove('on');cur=null;const f=playRes;playRes=null;f&&f()},(t-c.currentTime)*1000+40)});
+}
+
+function weight(c){
+  const s=S.st[c],r=s?s.r:'';
+  const err=r.length?(r.split('0').length-1)/r.length:0.5;
+  let w=1+6*err;
+  if(!s||s.n<8)w+=3;
+  if(S.set.mode==='block'&&S.set.mix&&!blk().b.includes(c))w*=0.35;
+  return w;
+}
+function pickOne(set,prev){
+  const ws=set.map(c=>weight(c)*(c===prev?0.3:1));
+  let x=Math.random()*ws.reduce((a,b)=>a+b,0);
+  for(let i=0;i<set.length;i++){x-=ws[i];if(x<=0)return set[i]}
+  return set[set.length-1];
+}
+function pick(){
+  const set=chars();let s='',p=last;
+  for(let i=0;i<S.set.grp;i++){p=pickOne(set,p);s+=p}
+  last=p;return s;
+}
+
+/* Schritt 1: Kennenlernen */
+function showBig(c){$('tape').innerHTML='<div class="cell lg"><span class="c">'+esc(c)+'</span>'+pat(c)+'<span class="t">'+esc(ptxt(c))+'</span></div>'}
+function showOverview(b){$('tape').innerHTML=b.map(c=>'<div class="cell"><span class="c">'+esc(c)+'</span>'+pat(c)+'</div>').join('')}
+async function learn(){
+  if(active)pause();
+  const my=++run,k=blk(),b=k.b;
+  phase='learn';skip=false;renderUI();
+  for(let i=0;i<b.length;i++){
+    const c=b[i];learnChar=c;showBig(c);
+    setMsg('Neuer Buchstabe '+(i+1)+' von '+b.length+': '+c,'Wird '+S.set.lr+'-mal gespielt. Den Klang einprägen, nicht die Punkte zählen.');
+    for(let n=0;n<S.set.lr;n++){
+      await play(c,false);if(my!==run)return;if(skip)break;
+      await wait(800);if(my!==run)return;if(skip)break;
+    }
+    skip=false;
+    if(i<b.length-1){await wait(400);if(my!==run)return}
+  }
+  learnChar='';phase='idle';S.set.seen=k.start;save();
+  showOverview(b);
+  setMsg('Alle '+b.length+' Zeichen gehört.','Weiter mit „Übung starten“. Zum Nachhören ein Zeichen unter „Zeichen anhören“ antippen.');
+  renderUI();
+}
+
+/* Schritt 2: Erkennen */
+async function next(){
+  const my=++run;buf='';target=pick();phase='in';
+  setMsg('Hören …','');renderTape();
+  await play(target);
+  if(my===run&&phase==='in')setMsg('Welches Zeichen?',S.set.grp>1?target.length+' Zeichen eintippen':'Buchstabe eintippen');
+}
+function input(c){
+  if(!active||phase!=='in')return;
+  buf+=c;renderTape();
+  if(buf.length>=target.length)check();
+}
+async function check(){
+  const my=run;phase='fb';
+  let bad=0;
+  [...target].forEach((c,i)=>{
+    const t=buf[i],ok=t===c;
+    const s=S.st[c]||(S.st[c]={n:0,ok:0,r:'',cf:{}});
+    s.n++;if(ok)s.ok++;else{bad++;s.cf[t]=(s.cf[t]||0)+1}
+    s.r=(s.r+(ok?'1':'0')).slice(-20);
+    if(ok)ses.ok++;else ses.bad++;
+    win.push(ok);S.lw.push(ok);
+  });
+  win=win.slice(-20);S.lw=S.lw.slice(-50);
+  renderTape(true);renderScore();
+  setMsg(bad?'Falsch.':'Richtig!',bad?'Das richtige Zeichen steht unten.':'');
+  autoTempo();renderBanner();save();renderStats();
+  if(bad&&S.set.rep){await wait(450);if(my!==run)return;await play(target)}
+  await wait(bad?1300:650);
+  if(my!==run||!active)return;
+  next();
+}
+function autoTempo(){
+  if(!S.set.auto||win.length<20)return;
+  if(win.filter(Boolean).length/win.length<0.9)return;
+  if(S.set.eff<S.set.wpm)S.set.eff++;
+  else if(S.set.wpm<40){S.set.wpm++;S.set.eff=S.set.wpm}
+  else return;
+  win=[];syncInputs();setMsg('Tempo erhöht: '+S.set.wpm+' / '+S.set.eff+' WpM','');
+}
+
+function needLearn(){return S.set.mode==='block'&&S.set.seen!==blk().start}
+function start(){
+  try{ac()}catch(e){}
+  if(S.set.mode==='block'&&S.set.seen!==blk().start){S.set.seen=blk().start;save()}
+  phase='idle';learnChar='';active=true;renderUI();next();
+}
+function pause(){
+  active=false;run++;phase='idle';stop();learnChar='';renderUI();
+  setMsg('Pause.','Enter oder Startknopf setzt fort.');
+}
+function primary(){if(active)pause();else if(phase==='learn')start();else if(needLearn())learn();else start()}
+function replay(){
+  if(phase==='learn'&&learnChar){play(learnChar,false);return}
+  if(active&&target)play(target);
+}
+async function hear(c){
+  if(active)pause();
+  run++;phase='idle';renderUI();
+  showBig(c);setMsg(c,'');
+  await play(c,false);
+}
+function goBlock(start){
+  if(active||phase==='learn')pause();
+  S.set.pos=start;S.lw=[];win=[];target='';save();renderAll();
+  idleMsg();
+}
+function nextBlock(){
+  const k=blk();
+  if(k.i>=k.all.length-1){S.set.mode='all';S.lw=[];save();renderAll();if(active)pause();idleMsg();return}
+  goBlock(k.start+k.b.length);learn();
+}
+function idleMsg(){
+  if(needLearn()){showOverview(blk().b);setMsg('Neue Zeichen: '+blk().b.join(' '),'„Buchstaben lernen“ zeigt jedes Zeichen und spielt es vor.')}
+  else{$('tape').innerHTML='';setMsg('Bereit.','Enter oder „Übung starten“.')}
+}
+
+function setMsg(a,b){$('msg').innerHTML=esc(a)+(b?'<small>'+esc(b)+'</small>':'')}
+function renderTape(done){
+  if(!target){$('tape').innerHTML='';return}
+  $('tape').innerHTML=[...target].map((c,i)=>{
+    const t=buf[i]||'';
+    if(!done)return '<div class="cell slot"><span class="c">'+esc(t||'\u00a0')+'</span></div>';
+    const ok=t===c;
+    return '<div class="cell '+(ok?'ok':'bad')+'"><span class="c">'+esc(c)+'</span>'+pat(c)+'<span class="t">'+(ok?'✓':'du: '+esc(t))+'</span></div>';
+  }).join('');
+}
+function renderScore(){
+  const n=ses.ok+ses.bad;
+  $('sOk').textContent=ses.ok;$('sBad').textContent=ses.bad;
+  $('sQ').textContent=n?Math.round(100*ses.ok/n)+' %':'–';
+}
+function renderUI(){
+  const b=S.set.mode==='block',l=phase==='learn';
+  $('startBtn').textContent=active?'Pause':l?'Übung starten':needLearn()?'Buchstaben lernen':'Übung starten';
+  $('skipBtn').hidden=!l;
+  $('introBtn').hidden=!b||l||needLearn();
+  $('steps').hidden=!b;
+  $('st1').classList.toggle('on',b&&(l||(needLearn()&&!active)));
+  $('st2').classList.toggle('on',b&&!l&&!needLearn());
+}
+function renderPad(){
+  const set=chars(),nb=blk().b;
+  $('pad').innerHTML=set.map(c=>'<button type="button" data-c="'+esc(c)+'" aria-label="Eingabe '+esc(c)+'">'+esc(c)+'</button>').join('');
+  $('refChips').innerHTML=(S.set.mode==='free'?set:learned()).map(c=>'<button type="button" data-h="'+esc(c)+'" class="'+(S.set.mode!=='free'&&nb.includes(c)?'new':'')+'">'+esc(c)+'</button>').join('');
+}
+function renderLesson(){
+  const m=S.set.mode,k=blk(),set=chars();
+  ['pathRow','bsRow','ordRow','lrRow','mixRow'].forEach(id=>$(id).hidden=m!=='block');
+  $('pathRow').hidden=m==='free';
+  $('freeRow').hidden=m!=='free';
+  $('lessonInfo').innerHTML=m==='block'?'Block <b>'+(k.i+1)+'</b> von '+k.all.length+' · '+esc(k.b.join(' ')):m==='all'?'Alle gelernten Zeichen · <b>'+set.length+'</b>':'Freie Auswahl · <b>'+set.length+'</b> Zeichen';
+  let s=0;
+  $('pathChips').innerHTML=k.all.map((b,i)=>{const st=s;s+=b.length;return '<button type="button" data-b="'+st+'" class="'+(i<k.i?'done':i===k.i?'on':'')+'" aria-label="Block '+(i+1)+'">'+esc(b.join(''))+'</button>'}).join('');
+  $('freeChips').innerHTML=ALL.map(c=>'<button type="button" data-f="'+esc(c)+'" class="'+(S.set.free.includes(c)?'on':'')+'" aria-pressed="'+S.set.free.includes(c)+'">'+esc(c)+'</button>').join('');
+  renderPad();renderBanner();renderUI();
+}
+function renderBanner(){
+  const lw=S.lw.slice(-LW),ok=lw.filter(Boolean).length,k=blk();
+  const show=S.set.mode==='block'&&lw.length>=LW&&ok/lw.length>=0.9;
+  $('banner').classList.toggle('show',show);
+  if(!show)return;
+  const q=Math.round(100*ok/lw.length)+' % in den letzten '+LW+' Zeichen. ';
+  if(k.i<k.all.length-1){$('bannerTxt').textContent=q+'Nächster Block: '+k.all[k.i+1].join(' ');$('bannerBtn').textContent='Nächste Buchstaben'}
+  else{$('bannerTxt').textContent=q+'Alle Blöcke geschafft.';$('bannerBtn').textContent='Alle Zeichen zufällig üben'}
+}
+function renderSpeed(){$('speedInfo').textContent=S.set.wpm+' / '+Math.min(S.set.eff,S.set.wpm)+' WpM'}
+function renderStats(){
+  const rows=Object.keys(S.st).filter(c=>M[c]&&S.st[c].n>0).map(c=>{
+    const s=S.st[c],r=s.r,e=r.length?(r.split('0').length-1)/r.length:0;
+    const cf=Object.entries(s.cf||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>esc(k||'–')+' ('+v+'×)').join(', ');
+    return{c,s,e,cf};
+  }).sort((a,b)=>b.e-a.e||b.s.n-a.s.n);
+  $('statEmpty').hidden=rows.length>0;$('statTable').hidden=!rows.length;
+  $('statBody').innerHTML=rows.map(x=>'<tr><td class="ch">'+esc(x.c)+'</td><td>'+pat(x.c)+'</td><td>'+x.s.n+'</td><td>'+Math.round(100*x.s.ok/x.s.n)+' %</td><td><div style="display:flex;gap:10px;align-items:center"><span class="pct">'+Math.round(100*x.e)+' %</span><div class="bar" style="flex:1"><i style="width:'+Math.round(100*x.e)+'%"></i></div></div></td><td>'+(x.cf||'–')+'</td></tr>').join('');
+  const tot=rows.reduce((a,x)=>a+x.s.n,0),ok=rows.reduce((a,x)=>a+x.s.ok,0);
+  $('statTitle').textContent=tot?'Statistik: '+Math.round(100*ok/tot)+' % richtig bei '+tot+' Zeichen':'Statistik';
+}
+function syncInputs(){
+  const s=S.set;
+  $('mode').value=s.mode;$('ord').value=s.ord;$('bs').value=s.bs;$('lr').value=s.lr;$('mix').checked=s.mix;
+  $('wpm').value=s.wpm;$('eff').max=s.wpm;$('eff').value=Math.min(s.eff,s.wpm);
+  $('grp').value=s.grp;$('freq').value=s.freq;$('vol').value=s.vol;$('auto').checked=s.auto;$('rep').checked=s.rep;
+  $('bsO').textContent=s.bs;$('lrO').textContent=s.lr+'×';
+  $('wpmO').textContent=s.wpm+' WpM';$('effO').textContent=Math.min(s.eff,s.wpm)+' WpM';$('grpO').textContent=s.grp;
+  $('freqO').textContent=s.freq+' Hz';$('volO').textContent=Math.round(s.vol*100)+' %';
+  renderSpeed();
+}
+function renderAll(){syncInputs();renderLesson();renderScore();renderStats()}
+
+function bind(){
+  const tabs=[['tTrain','vTrain'],['tSet','vSet'],['tStat','vStat']];
+  tabs.forEach(([t,v])=>$(t).onclick=()=>{tabs.forEach(([t2,v2])=>{$(t2).setAttribute('aria-selected',t2===t);$(v2).hidden=v2!==v})});
+  $('startBtn').onclick=primary;
+  $('replayBtn').onclick=replay;
+  $('skipBtn').onclick=()=>{skip=true;stop()};
+  $('introBtn').onclick=learn;
+  $('bannerBtn').onclick=nextBlock;
+  $('pathChips').onclick=e=>{const b=e.target.closest('[data-b]');if(b)goBlock(+b.dataset.b)};
+  $('pad').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(active)input(b.dataset.c);else primary()};
+  $('refChips').onclick=e=>{const b=e.target.closest('[data-h]');if(b)hear(b.dataset.h)};
+  $('freeChips').onclick=e=>{
+    const b=e.target.closest('[data-f]');if(!b)return;const c=b.dataset.f,f=S.set.free;
+    if(f.includes(c)){if(f.length>2)f.splice(f.indexOf(c),1)}else f.push(c);
+    save();renderLesson();
+  };
+  $('mode').onchange=e=>{if(active||phase==='learn')pause();S.set.mode=e.target.value;S.lw=[];target='';save();renderLesson();idleMsg()};
+  $('ord').onchange=e=>{if(active||phase==='learn')pause();S.set.ord=e.target.value;S.set.pos=0;S.set.seen=-1;S.lw=[];target='';save();renderLesson();idleMsg()};
+  $('bs').addEventListener('input',e=>{if(active||phase==='learn')pause();S.set.bs=+e.target.value;S.set.pos=blk().start;S.set.seen=-1;S.lw=[];target='';syncInputs();save();renderLesson();idleMsg()});
+  $('lr').addEventListener('input',e=>{S.set.lr=+e.target.value;syncInputs();save()});
+  $('mix').onchange=e=>{S.set.mix=e.target.checked;save();renderPad()};
+  const num=(id,k)=>$(id).addEventListener('input',e=>{S.set[k]=Number(e.target.value);if(k==='wpm'&&S.set.eff>S.set.wpm)S.set.eff=S.set.wpm;syncInputs();save()});
+  num('wpm','wpm');num('eff','eff');num('grp','grp');num('freq','freq');num('vol','vol');
+  $('auto').onchange=e=>{S.set.auto=e.target.checked;win=[];save()};
+  $('rep').onchange=e=>{S.set.rep=e.target.checked;save()};
+  let armed=0;
+  $('resetBtn').onclick=e=>{
+    const b=e.currentTarget;
+    if(!armed){armed=setTimeout(()=>{armed=0;b.classList.remove('warn');b.textContent='Statistik löschen'},4000);b.classList.add('warn');b.textContent='Wirklich löschen? Nochmal tippen';return}
+    clearTimeout(armed);armed=0;b.classList.remove('warn');b.textContent='Statistik löschen';
+    S.st={};S.lw=[];save();renderStats();renderBanner();
+  };
+  document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail>0)b.blur()});
+  document.addEventListener('keydown',e=>{
+    if(e.target.matches('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey)return;
+    const k=e.key;
+    if(k===' '){e.preventDefault();replay();return}
+    if(k==='Enter'){e.preventDefault();if(!active)primary();return}
+    if(k==='Escape'){if(active||phase==='learn')pause();return}
+    if(k==='Backspace'){if(phase==='in'&&buf){e.preventDefault();buf=buf.slice(0,-1);renderTape()}return}
+    const c=k.length===1?k.toUpperCase():'';
+    if(M[c]){e.preventDefault();input(c)}
+  });
+}
+
+function boot(d){
+  load(d||{});
+  bind();renderAll();idleMsg();
+}
+boot({});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

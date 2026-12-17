@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse-Trainer – Anleitung</title>
+<style>
+body{margin:0;font:16px/1.55 system-ui,-apple-system,sans-serif;color:#121830;background:#fff}
+header{background:#1d3fd1;color:#fff;padding:24px max(4vw,16px)}
+h1{margin:0;font-size:32px;line-height:1.1}
+main{max-width:760px;margin:0 auto;padding:8px max(4vw,16px) 40px}
+h2{font-size:22px;margin:28px 0 8px}
+ol,ul{padding-left:1.3em}li{margin:4px 0}
+code{background:#eef1fb;padding:1px 6px;border-radius:4px}
+.imp{background:#fff4c2;border-left:5px solid #ffd23f;padding:10px 14px;border-radius:6px;margin:12px 0}
+</style>
+</head>
+<body>
+<header><h1>Morse-Trainer – Anleitung</h1></header>
+<main>
+
+<h2>Inhalt des Pakets</h2>
+<ul>
+<li><code>index.html</code> – die App</li>
+<li><code>sw.js</code> – Offline-Speicher</li>
+<li><code>manifest.webmanifest</code> – App-Name und Symbol</li>
+<li><code>apple-touch-icon.png</code>, <code>icon-192.png</code>, <code>icon-512.png</code> – App-Symbole</li>
+<li><code>fonts/</code> – Schriftart, damit die App offline gleich aussieht</li>
+</ul>
+
+<h2>Bei GitHub hochladen</h2>
+<ol>
+<li>Auf github.com ein neues <b>öffentliches</b> Repository mit dem Namen <code>morse-trainer</code> anlegen.</li>
+<li>Die ZIP-Datei entpacken.</li>
+<li>Im Repository auf „uploading an existing file“ klicken.</li>
+<li>Den <b>Inhalt</b> des Ordners <code>morse-trainer</code> hineinziehen, inklusive Ordner <code>fonts</code>. Dann „Commit changes“ klicken.</li>
+<li>Unter <b>Settings → Pages</b> als Quelle „Deploy from a branch“, Branch <b>main</b> und <b>/ (root)</b> wählen. Speichern.</li>
+<li>Nach ein bis zwei Minuten läuft die App unter <code>https://hilly71.github.io/morse-trainer/</code></li>
+</ol>
+<div class="imp"><b>Wichtig:</b> <code>index.html</code> muss direkt im Repository liegen, nicht in einem Unterordner. Sonst zeigt GitHub Pages eine Fehlerseite.</div>
+
+<h2>Auf iPhone und iPad als App ablegen</h2>
+<ol>
+<li>Die Adresse in <b>Safari</b> öffnen.</li>
+<li><b>Teilen → Zum Home-Bildschirm → Hinzufügen</b>.</li>
+<li>Ab jetzt immer über das Symbol starten. Die App öffnet im Vollbild.</li>
+</ol>
+<div class="imp"><b>Wichtig:</b> Den Stummschalter am iPhone ausschalten. Sonst ist kein Ton zu hören.</div>
+<div class="imp"><b>Wichtig:</b> Die Home-Bildschirm-App und ein normaler Safari-Tab haben getrennte Speicher. Immer dieselbe Variante benutzen. Sonst gibt es zwei verschiedene Statistiken und Lernstände.</div>
+
+<h2>Am Mac</h2>
+<ul>
+<li>Safari: Adresse öffnen, dann <b>Ablage → Zum Dock hinzufügen</b>.</li>
+<li>Chrome: Adresse öffnen, dann über das Installieren-Symbol in der Adressleiste als App installieren.</li>
+</ul>
+
+<h2>Offline</h2>
+<p>Nach dem ersten Aufruf mit Internet funktioniert die App ohne Internet.</p>
+
+<h2>Lernstand und Statistik</h2>
+<p>Lernstand und Statistik werden auf jedem Gerät getrennt gespeichert. Mac und iPhone zählen also getrennt. Die Daten in der Claude-Version werden nicht übernommen.</p>
+
+<h2>Updates einspielen</h2>
+<ol>
+<li>Die geänderte Datei im Repository hochladen. Gleicher Name, sie ersetzt die alte.</li>
+<li>In <code>sw.js</code> die Zeile <code>const VERSION = 'v1';</code> hochzählen, z. B. auf <code>'v2'</code>, und ebenfalls hochladen.</li>
+<li>Die App einmal öffnen, schließen und erneut öffnen. Dann läuft die neue Version.</li>
+</ol>
+<p>Lernstand und Statistik bleiben bei Updates erhalten.</p>
+
+<h2>Verwendete Bausteine</h2>
+<ul><li>Schriftart Archivo (SIL Open Font License), über Fontsource</li></ul>
+</main>
+</body>
+</html>
